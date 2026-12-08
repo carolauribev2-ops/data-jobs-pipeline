@@ -1,0 +1,3 @@
+# Dependencias de desarrollo y pruebas (no hacen falta para ejecutar el pipeline).
+-r requirements.txt
+pytest==9.2.0
