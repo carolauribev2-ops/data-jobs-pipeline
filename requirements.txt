@@ -1,0 +1,2 @@
+# Dependencias del pipeline, con versiones fijadas para que la instalación sea reproducible.
+python-dotenv==1.2.4
