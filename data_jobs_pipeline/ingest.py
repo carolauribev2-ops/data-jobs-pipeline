@@ -19,6 +19,7 @@ from data_jobs_pipeline import parsing
 from data_jobs_pipeline.config import PROJECT_ROOT, ConfigError, get_settings
 from data_jobs_pipeline.db import connect, run_sql_file
 from data_jobs_pipeline.logging_setup import configure_logging
+from data_jobs_pipeline.validation import validate_raw_chunk
 
 # Nombre explícito: con "python -m", __name__ valdría "__main__".
 logger = logging.getLogger("data_jobs_pipeline.ingest")
@@ -79,10 +80,8 @@ def read_csv_chunks(path: Path) -> Iterator[pd.DataFrame]:
         chunksize=CHUNK_SIZE,
     )
     for chunk in reader:
-        if list(chunk.columns) != EXPECTED_COLUMNS:
-            raise ValueError(
-                f"Las columnas del CSV no coinciden con las esperadas: {list(chunk.columns)}"
-            )
+        # Pandera valida columnas, formatos y reglas del lote ANTES de cargarlo.
+        validate_raw_chunk(chunk)
         yield chunk
 
 
