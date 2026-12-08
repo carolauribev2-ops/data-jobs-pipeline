@@ -17,6 +17,7 @@ from data_jobs_pipeline.db import connect
 from data_jobs_pipeline.ingest import load_raw
 from data_jobs_pipeline.logging_setup import configure_logging
 from data_jobs_pipeline.staging import log_metrics, run_staging
+from data_jobs_pipeline.validation import validate_core
 
 logger = logging.getLogger("data_jobs_pipeline.pipeline")
 
@@ -38,6 +39,7 @@ def main() -> int:
         ("raw", lambda conn: load_raw(settings.data_path, conn)),
         ("staging", lambda conn: (run_staging(conn), log_metrics(conn))),
         ("core", lambda conn: (run_core(conn), reconcile(conn))),
+        ("validación de calidad", validate_core),
     )
 
     logger.info("Inicio del pipeline")
