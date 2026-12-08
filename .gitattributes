@@ -1,0 +1,10 @@
+# Normaliza los finales de línea a LF en el repositorio y en la copia de trabajo,
+# también en Windows, para que scripts, SQL y archivos de Docker funcionen igual
+# dentro y fuera de los contenedores.
+* text=auto eol=lf
+
+# Archivos binarios: sin conversión ni diff de texto
+*.png binary
+*.jpg binary
+*.pdf binary
+*.parquet binary
