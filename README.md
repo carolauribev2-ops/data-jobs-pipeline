@@ -441,7 +441,7 @@ erDiagram
         text work_mode_label "Remoto / Presencial"
     }
     dim_schedule {
-        int schedule_key PK "40 combinaciones"
+        int schedule_key PK "39 combinaciones + No informada"
         text schedule_combination "Full-time, Part-time"
         boolean is_full_time
         boolean is_part_time
@@ -470,7 +470,8 @@ erDiagram
   el origen y responde la mayoría de las preguntas de un dashboard de mercado laboral:
   cuántas ofertas, de qué rol, dónde, cuándo, con qué salario y qué skills piden.
 - **Dimensiones degeneradas:** `job_posting_id` (trazabilidad hacia core), `job_title`
-  (233.934 valores, casi uno por oferta: una dimensión propia no aportaría nada) y
+  (233.934 valores tras la limpieza, casi uno por oferta: una dimensión propia no
+  aportaría nada) y
   `salary_rate`.
 
 ### Medidas
@@ -480,7 +481,7 @@ erDiagram
 | `job_posting_count` | Aditiva (siempre 1) | `SUM`: número de ofertas por cualquier combinación de dimensiones |
 | `salary_year_avg` | No aditiva, nula en el 95,8 % | `AVG` o percentiles, solo sobre ofertas con salario; nunca `SUM` |
 | `salary_hour_avg` | No aditiva | Igual que la anterior; no se mezcla con la anual sin convertir unidades |
-| `skill_count` | Aditiva | `SUM` o `AVG`: skills pedidas por oferta (4,58 de media) |
+| `skill_count` | Aditiva | `SUM` o `AVG`: skills pedidas por oferta. La media es **4,58 sobre todas las ofertas** y **5,38 sobre las 668.654 que informan skills**; el `AVG` debe filtrar por `skill_count > 0` si la pregunta es "cuántas skills pide una oferta que sí las especifica" |
 
 ### Dimensiones
 
@@ -493,6 +494,7 @@ erDiagram
 | `dim_role` | `job_role` | Se agregan atributos derivados para filtrar: familia de rol (`Senior Data Engineer` → `Data Engineer`) y si es senior. |
 | `dim_platform` | `platform` | Miembro "Desconocida" para las 8 ofertas sin plataforma. |
 | `dim_search_location` | `search_location` | Se conserva aparte de `dim_country` porque mezcla países y estados. |
+| `dim_schedule` | `job_posting_schedule_type` | Una fila por combinación de jornadas (ver el reto 3) más un miembro **"No informada"** para las 12.665 ofertas sin jornada. |
 
 Usar miembros "No informada" o "Desconocida" en lugar de llaves nulas es una práctica
 estándar en modelos dimensionales: ninguna fila del hecho se pierde en un `INNER JOIN` y
@@ -535,10 +537,12 @@ Una oferta puede tener varias jornadas ("Full-time, Part-time"). Hay dos opcione
 - **Bridge table**, como en las skills: es exacta, pero agrega complejidad y riesgo de
   sobrecontar.
 - **Atributo de una dimensión de combinaciones (elegida):** `dim_schedule` tiene una fila
-  por combinación existente (solo **40**, frente a los 152.698 grupos de skills), con el
-  texto de la combinación y un flag por tipo (`is_full_time`, `is_part_time`…). Filtrar
-  "ofertas que incluyen Part-time" es un `WHERE is_part_time` sin riesgo de sobrecontar.
-  Con tan pocas combinaciones, un puente no se justifica.
+  por combinación existente (solo **39**, frente a los 152.698 grupos de skills) más el
+  miembro **"No informada"** para las 12.665 ofertas sin jornada (con todos sus flags en
+  `false`). Cada fila guarda el texto de la combinación y un flag por tipo
+  (`is_full_time`, `is_part_time`…). Filtrar "ofertas que incluyen Part-time" es un
+  `WHERE is_part_time` sin riesgo de sobrecontar. Con tan pocas combinaciones, un puente
+  no se justifica.
 
 ---
 
