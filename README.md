@@ -39,19 +39,43 @@ python -m data_jobs_pipeline.pipeline
 Detalles, equivalentes para Linux/macOS y solución de problemas en
 [Instrucciones de ejecución](#instrucciones-de-ejecución).
 
+## Cumplimiento de la prueba
+
+| Punto | Requisito | Dónde se cumple |
+|---|---|---|
+| 3.1 | Script de Python que lee `data_jobs.csv` y lo carga en una tabla | ✅ [`ingest.py`](data_jobs_pipeline/ingest.py) → `raw.job_postings` ([Ingesta](#ingesta-capa-raw)) |
+| 3.1 | PostgreSQL orquestado con Docker Compose | ✅ [`docker-compose.yml`](docker-compose.yml) (PostgreSQL 17) |
+| 3.1 | `job_skills` y `job_type_skills` cargados con tipos apropiados | ✅ `text[]` y `jsonb` ([Ingesta](#ingesta-capa-raw)) |
+| 3.2 | Tablas separadas por entidad, conectadas por llaves foráneas | ✅ 14 tablas en `core` ([Modelo relacional 3FN](#modelo-relacional-3fn)) |
+| 3.2 | Relación muchos a muchos entre ofertas y skills | ✅ `core.job_posting_skill` ([Modelo relacional 3FN](#modelo-relacional-3fn)) |
+| 3.2 | Limpieza y estandarización | ✅ [`sql/staging/`](sql/staging) ([Limpieza](#limpieza-capa-staging), [Empresa no informada](#empresa-no-informada)) |
+| 3.2 | Diagrama entidad-relación o `schema.sql` con el DDL del modelo 3FN | ✅ Ambos: [diagrama](#modelo-relacional-3fn) y [`sql/core/schema.sql`](sql/core/schema.sql) |
+| 4 | Repositorio Git con historial limpio y semántico | ✅ [Flujo de trabajo](#flujo-de-trabajo) |
+| 4 | `requirements.txt` | ✅ [`requirements.txt`](requirements.txt) y [`requirements-dev.txt`](requirements-dev.txt) |
+| 4 | Pruebas unitarias con pytest | ✅ [`tests/`](tests) ([Guía de pruebas](#guía-de-pruebas)) |
+| 4 | Pruebas de calidad de datos (Pandera) antes de cargar | ✅ [`validation.py`](data_jobs_pipeline/validation.py) ([Validación de calidad](#validación-de-calidad-pandera)) |
+| 4 | Sin credenciales en el código: variables de entorno (`.env`) | ✅ [`.env.example`](.env.example) ([Variables de entorno](#variables-de-entorno)) |
+| 4 | Logging para seguir la ejecución del pipeline | ✅ [`logging_setup.py`](data_jobs_pipeline/logging_setup.py): consola y `logs/pipeline.log` |
+| 5 | README: decisiones de diseño | ✅ [Decisiones de diseño](#decisiones-de-diseño) |
+| 5 | README: instrucciones de ejecución | ✅ [Inicio rápido](#inicio-rápido) e [Instrucciones de ejecución](#instrucciones-de-ejecución) |
+| 5 | README: guía de pruebas | ✅ [Guía de pruebas](#guía-de-pruebas) |
+| 6.1 | CI/CD básico con GitHub Actions para linting y pruebas | ✅ [`ci.yml`](.github/workflows/ci.yml) ([Integración continua](#integración-continua-github-actions)) |
+| 6.2 | Diseño conceptual del esquema en estrella: hechos, granularidad, dimensiones, medidas, *bridge table* y *junk dimension* | ✅ [Diseño conceptual del modelo analítico](#diseño-conceptual-del-modelo-analítico-olap) |
+
 ## Contenido
 
 1. [Inicio rápido](#inicio-rápido)
-2. [Arquitectura](#arquitectura)
-3. [Modelo relacional 3FN](#modelo-relacional-3fn)
-4. [Decisiones de diseño](#decisiones-de-diseño)
-5. [Hallazgos de calidad de datos](#hallazgos-de-calidad-de-datos)
-6. [Diseño conceptual del modelo analítico (OLAP)](#diseño-conceptual-del-modelo-analítico-olap)
-7. [Limitaciones conocidas y posibles mejoras](#limitaciones-conocidas-y-posibles-mejoras)
-8. [Instrucciones de ejecución](#instrucciones-de-ejecución)
-9. [Guía de pruebas](#guía-de-pruebas)
-10. [Estructura del repositorio](#estructura-del-repositorio)
-11. [Flujo de trabajo](#flujo-de-trabajo)
+2. [Cumplimiento de la prueba](#cumplimiento-de-la-prueba)
+3. [Arquitectura](#arquitectura)
+4. [Modelo relacional 3FN](#modelo-relacional-3fn)
+5. [Decisiones de diseño](#decisiones-de-diseño)
+6. [Hallazgos de calidad de datos](#hallazgos-de-calidad-de-datos)
+7. [Diseño conceptual del modelo analítico (OLAP)](#diseño-conceptual-del-modelo-analítico-olap)
+8. [Limitaciones conocidas y posibles mejoras](#limitaciones-conocidas-y-posibles-mejoras)
+9. [Instrucciones de ejecución](#instrucciones-de-ejecución)
+10. [Guía de pruebas](#guía-de-pruebas)
+11. [Estructura del repositorio](#estructura-del-repositorio)
+12. [Flujo de trabajo](#flujo-de-trabajo)
 
 ---
 
