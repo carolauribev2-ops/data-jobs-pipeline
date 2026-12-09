@@ -227,7 +227,7 @@ tabla. **Se evaluó y se descartó con evidencia:**
 | **PostgreSQL 17 con Docker Compose** | Lo pide la prueba y es apropiado: tipos nativos para listas (`text[]`) y documentos (`jsonb`), `COPY` para carga masiva e integridad referencial real. Docker hace el entorno reproducible con un comando. |
 | **Python solo para la ingesta** | Leer el CSV, interpretar literales de Python y validar antes de cargar es trabajo de un lenguaje de programación. |
 | **SQL puro para transformar** | La limpieza y la carga de 785.000 filas ocurren donde están los datos, sin sacarlos de la base. Cada regla se puede leer en un solo archivo. |
-| **Sin dbt** | Con tres capas y un flujo lineal, dbt aportaría un framework más que explicar sin resolver un problema que este proyecto tenga. Los scripts SQL numerados y un orquestador de 60 líneas cumplen el mismo papel. Si el modelo creciera a decenas de tablas con dependencias cruzadas, dbt sería la siguiente evolución natural. |
+| **Sin dbt** | Con tres capas y un flujo lineal, dbt aportaría un framework más que explicar sin resolver un problema que este proyecto tenga. Los scripts SQL numerados y un script de Python de 60 líneas que los ejecuta en orden cumplen el mismo papel. Si el modelo creciera a decenas de tablas con dependencias cruzadas, dbt sería la siguiente evolución natural. |
 | **pandas + psycopg 3** | pandas lee por lotes y alimenta a Pandera; psycopg 3 ofrece `COPY` desde Python. |
 | **Pandera** | Valida DataFrames con esquemas declarativos, antes de cargar y sobre el modelo final. |
 | **pytest + logging** | Pruebas automatizadas y trazabilidad de cada ejecución en consola y en `logs/pipeline.log`. |
@@ -557,7 +557,7 @@ Una oferta puede tener varias jornadas ("Full-time, Part-time"). Hay dos opcione
 |---|---|
 | **Recarga completa** de las tres capas en cada ejecución (~5 min). Es suficiente para este volumen, pero escala mal si el archivo crece o llega con frecuencia. | **Carga incremental con un hash por fila:** calcular un hash de las 17 columnas como llave técnica, cargar solo los hashes nuevos y hacer `MERGE` en core. Reemplaza la llave natural que el CSV no tiene. |
 | Las transformaciones son **scripts SQL numerados** ejecutados por Python. | **dbt** si el modelo crece a decenas de tablas con dependencias cruzadas: linaje automático, pruebas declarativas (`dbt test`) y documentación generada. |
-| **`pipeline.py` es un orquestador lineal** sin programación horaria, reintentos ni historial de ejecuciones. | **Prefect o Airflow:** cada capa como tarea, reintentos, alertas y ejecuciones programadas. Las funciones actuales (`load_raw`, `run_staging`, `run_core`, `validate_core`) ya están separadas para envolverlas como tareas. |
+| **Sin orquestador:** `pipeline.py` ejecuta las capas en orden, pero no ofrece programación horaria, reintentos ni historial de ejecuciones. | **Prefect o Airflow:** cada capa como tarea, reintentos, alertas y ejecuciones programadas. Las funciones actuales (`load_raw`, `run_staging`, `run_core`, `validate_core`) ya están separadas para envolverlas como tareas. |
 | Dependencias con **`venv` + `requirements.txt`** con versiones fijadas, pero sin archivo de bloqueo de las dependencias indirectas. | **uv:** instalación mucho más rápida y un `uv.lock` que fija todo el árbol de dependencias. Puede seguir exportando `requirements.txt`. |
 | **Las pruebas de integración no corren en CI:** necesitan el CSV completo (231 MB), que no está en el repositorio. El CI ejecuta el pipeline sobre la muestra de 22 filas. | Guardar el CSV en un almacenamiento externo (un bucket o un *release* del repositorio) y descargarlo en el workflow para ejecutar también las 14 pruebas de integración. |
 | La validación de `core` **carga en memoria** las tablas que valida (785.640 ofertas, unos segundos). | Con volúmenes mucho mayores, validar por muestras o empujar las reglas a SQL (o usar el backend de Pandera para bases de datos). |
@@ -836,7 +836,7 @@ data-jobs-pipeline/
 │   ├── staging.py              # Capa staging (ejecuta SQL y registra métricas)
 │   ├── core.py                 # Capa core (carga y conciliación)
 │   ├── validation.py           # Esquemas de Pandera
-│   └── pipeline.py             # Orquestador: raw → staging → core → validación
+│   └── pipeline.py             # Ejecuta en orden: raw → staging → core → validación
 ├── sql/
 │   ├── raw/                    # DDL de la capa raw
 │   ├── staging/                # Funciones, datos de referencia y limpieza
