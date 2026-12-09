@@ -1,5 +1,7 @@
 # data-jobs-pipeline
 
+[![CI](https://github.com/carolauribev2-ops/data-jobs-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/carolauribev2-ops/data-jobs-pipeline/actions/workflows/ci.yml)
+
 Pipeline de datos que transforma `data_jobs.csv` (785.741 ofertas de empleo del sector
 de datos, 231 MB) en un **modelo relacional normalizado en tercera forma normal (3FN)**
 sobre PostgreSQL, pensado como fuente única de verdad para análisis posteriores.
@@ -229,6 +231,7 @@ tabla. **Se evaluó y se descartó con evidencia:**
 | **pandas + psycopg 3** | pandas lee por lotes y alimenta a Pandera; psycopg 3 ofrece `COPY` desde Python. |
 | **Pandera** | Valida DataFrames con esquemas declarativos, antes de cargar y sobre el modelo final. |
 | **pytest + logging** | Pruebas automatizadas y trazabilidad de cada ejecución en consola y en `logs/pipeline.log`. |
+| **ruff + GitHub Actions** | ruff revisa y formatea el código; GitHub Actions ejecuta el lint, las pruebas y el pipeline completo en cada Pull Request. |
 
 ### Ingesta (capa raw)
 
@@ -556,7 +559,7 @@ Una oferta puede tener varias jornadas ("Full-time, Part-time"). Hay dos opcione
 | Las transformaciones son **scripts SQL numerados** ejecutados por Python. | **dbt** si el modelo crece a decenas de tablas con dependencias cruzadas: linaje automático, pruebas declarativas (`dbt test`) y documentación generada. |
 | **`pipeline.py` es un orquestador lineal** sin programación horaria, reintentos ni historial de ejecuciones. | **Prefect o Airflow:** cada capa como tarea, reintentos, alertas y ejecuciones programadas. Las funciones actuales (`load_raw`, `run_staging`, `run_core`, `validate_core`) ya están separadas para envolverlas como tareas. |
 | Dependencias con **`venv` + `requirements.txt`** con versiones fijadas, pero sin archivo de bloqueo de las dependencias indirectas. | **uv:** instalación mucho más rápida y un `uv.lock` que fija todo el árbol de dependencias. Puede seguir exportando `requirements.txt`. |
-| **Sin CI:** las pruebas se ejecutan a mano. | **GitHub Actions:** en cada Pull Request, linting y pruebas unitarias. Las de integración, con un servicio de PostgreSQL en el workflow. |
+| **Las pruebas de integración no corren en CI:** necesitan el CSV completo (231 MB), que no está en el repositorio. El CI ejecuta el pipeline sobre la muestra de 22 filas. | Guardar el CSV en un almacenamiento externo (un bucket o un *release* del repositorio) y descargarlo en el workflow para ejecutar también las 14 pruebas de integración. |
 | La validación de `core` **carga en memoria** las tablas que valida (785.640 ofertas, unos segundos). | Con volúmenes mucho mayores, validar por muestras o empujar las reglas a SQL (o usar el backend de Pandera para bases de datos). |
 
 ### De los datos
@@ -634,7 +637,7 @@ python -m pip install -r requirements-dev.txt
 > cerrar la terminal.
 
 `requirements.txt` contiene solo lo necesario para ejecutar el pipeline;
-`requirements-dev.txt` agrega pytest.
+`requirements-dev.txt` agrega pytest y ruff.
 
 **6. Ejecutar el pipeline completo**
 
@@ -743,7 +746,7 @@ pipeline).
 
 ## Guía de pruebas
 
-Las pruebas necesitan pytest, que está en `requirements-dev.txt`. Si instalaste con el
+Las pruebas necesitan pytest, que está en `requirements-dev.txt` (junto con ruff). Si instalaste con el
 [Inicio rápido](#inicio-rápido) (solo `requirements.txt`), instálalo primero con el
 entorno virtual activo:
 
@@ -785,6 +788,38 @@ filas reales del CSV, elegidas una por cada caso especial (empresas "NA", "None"
 skill en dos tipos, cada tasa de salario, jornadas combinadas y en indonesio, un
 duplicado exacto…).
 
+### Lint y formato
+
+```powershell
+ruff check .            # errores, posibles bugs, orden de imports y estilo
+ruff format --check .   # formato (ruff format . lo aplica)
+```
+
+La configuración está en [`ruff.toml`](ruff.toml): líneas de 100 caracteres y las reglas
+`E`, `W`, `F`, `I`, `B` y `UP`.
+
+### Integración continua (GitHub Actions)
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en cada
+push a `main` y en cada Pull Request, con tres trabajos en paralelo:
+
+| Trabajo | Qué comprueba |
+|---|---|
+| **Lint (ruff)** | `ruff check .` y `ruff format --check .` |
+| **Pruebas unitarias** | Las 68 pruebas que no necesitan base de datos, con Python 3.12 |
+| **Pipeline sobre la muestra** | Levanta PostgreSQL 17 como servicio, ejecuta el pipeline completo (raw → staging → core → validación) sobre la muestra de 22 filas y verifica el resultado: 22 filas en raw, 21 ofertas en core (1 duplicado eliminado), 4 sin empresa, 3 con salario y ningún marcador en `company` |
+
+- **El pipeline real corre en CI, no solo las pruebas:** cada cambio se prueba con el
+  mismo SQL contra el mismo PostgreSQL 17 del entorno local.
+- **Las 14 pruebas de integración se ejecutan en local**, porque verifican cifras del CSV
+  completo, que no está en el repositorio (ver
+  [limitaciones](#limitaciones-conocidas-y-posibles-mejoras)).
+- **La clave de PostgreSQL del CI no está en el código:** viene del secret
+  `CI_POSTGRES_PASSWORD` del repositorio (*Settings → Secrets and variables → Actions*).
+  Quien haga un fork debe crear ese secret para que el trabajo del pipeline funcione.
+
+El estado de la última ejecución se ve en la insignia **CI** al principio de este README.
+
 ---
 
 ## Estructura del repositorio
@@ -807,10 +842,12 @@ data-jobs-pipeline/
 │   ├── staging/                # Funciones, datos de referencia y limpieza
 │   └── core/                   # DDL del modelo 3FN (schema.sql) y su carga (load.sql)
 ├── tests/                      # Pruebas y muestra de datos (fixtures)
+├── .github/workflows/ci.yml    # Integración continua (GitHub Actions)
 ├── docker-compose.yml
 ├── .env.example
 ├── requirements.txt            # Dependencias del pipeline
-├── requirements-dev.txt        # + dependencias de pruebas
+├── requirements-dev.txt        # + pytest y ruff
+├── ruff.toml                   # Configuración del linter y formateador
 └── pytest.ini
 ```
 
