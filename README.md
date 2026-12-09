@@ -689,7 +689,16 @@ python -m pytest -m integration           # solo integración (14)
 ```
 
 Las pruebas de integración requieren PostgreSQL levantado y el pipeline ya ejecutado.
-**Si no hay conexión, se omiten automáticamente en lugar de fallar.**
+**Si no hay conexión, se omiten automáticamente en lugar de fallar** y el resumen de
+pytest las muestra como omitidas:
+
+```
+68 passed, 14 skipped
+```
+
+**"Skipped" no significa que pasaron:** significa que no se ejecutaron. Para validar
+el modelo cargado, el resultado debe ser `82 passed`. La opción `-ra` (activada en
+`pytest.ini`) muestra al final el motivo de cada prueba omitida.
 
 | Archivo | Tipo | Qué prueba |
 |---|---|---|
