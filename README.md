@@ -324,6 +324,11 @@ ocurre en los datos.
   natural: joins con enteros pequeños y sin catálogos duplicados.
 - **Skill–tipo N:M:** el tipo es propiedad de la skill, no de la oferta. `sas` es siempre
   `analyst_tools` y `programming` a la vez.
+- **`salary_rate` es texto con `CHECK`, no un catálogo:** es un dominio cerrado de 5
+  valores (`year`, `month`, `week`, `day`, `hour`) sin atributos propios. Una tabla
+  `salary_rate` solo tendría un id y el mismo texto. El `CHECK` garantiza la misma
+  integridad (ningún valor fuera del dominio) sin agregar un join. Si la tasa necesitara
+  atributos (p. ej., un factor para anualizar el salario), pasaría a ser un catálogo.
 - **Índices en todas las llaves foráneas** (PostgreSQL no los crea solo) y un índice
   `(skill_id)` en `job_posting_skill` para la consulta "¿qué ofertas piden Python?".
 - **`source_raw_id` sin llave foránea hacia raw:** mantiene la trazabilidad sin impedir
