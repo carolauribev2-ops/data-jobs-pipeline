@@ -750,10 +750,20 @@ data-jobs-pipeline/
 
 ## Flujo de trabajo
 
-Cada etapa se desarrolló en una rama propia (`chore/…`, `feat/…`, `test/…`, `docs/…`) y
-se integró a `main` mediante un Pull Request con *rebase and merge*, para mantener un
-historial lineal con commits semánticos
-([Conventional Commits](https://www.conventionalcommits.org/es/)). Las ramas se eliminan
-tras la fusión; el detalle de cada etapa queda en los
-[Pull Requests](https://github.com/carolauribev2-ops/data-jobs-pipeline/pulls?q=is%3Apr)
+- El commit inicial (estructura del proyecto) se creó directamente en `main`.
+- A partir de ahí, cada etapa se desarrolló en una rama propia (`chore/…`, `feat/…`,
+  `test/…`, `docs/…`) y se integró a `main` mediante un Pull Request con
+  *rebase and merge*. Las ramas se eliminan tras la fusión.
+- Los mensajes siguen [Conventional Commits](https://www.conventionalcommits.org/es/) en
+  español (`feat`, `test`, `docs`, `chore`…).
+
+El resultado es un **historial lineal**, sin commits de merge, que se puede verificar
+con:
+
+```powershell
+git log --oneline
+```
+
+El detalle de cada etapa (qué cambió y cómo se verificó) está en los
+[Pull Requests cerrados](https://github.com/carolauribev2-ops/data-jobs-pipeline/pulls?q=is%3Apr+is%3Aclosed)
 del repositorio.
