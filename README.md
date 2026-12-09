@@ -606,9 +606,13 @@ código: se leen del entorno.
 **4. Levantar PostgreSQL**
 
 ```powershell
-docker compose up -d
-docker compose ps                # esperar a que STATUS diga (healthy)
+docker compose up -d --wait
+docker compose ps                # STATUS debe decir (healthy)
 ```
+
+`--wait` no devuelve el control hasta que el healthcheck (`pg_isready`) confirma que
+PostgreSQL acepta conexiones, así el pipeline nunca arranca antes de que la base esté
+lista.
 
 **5. Crear el entorno virtual e instalar dependencias**
 
