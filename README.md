@@ -341,6 +341,179 @@ corregirlos exigiría inventar información:
 
 ---
 
+## Diseño conceptual del modelo analítico (OLAP)
+
+> Diseño propuesto, **no implementado** (punto 6.2 del enunciado). Describe cómo
+> derivar del modelo 3FN un esquema en estrella para un dashboard de BI.
+
+El modelo 3FN evita redundancias y protege la integridad, pero para analizar obliga a
+encadenar muchos joins. Un esquema en estrella organiza los mismos datos alrededor de
+una tabla de hechos con dimensiones desnormalizadas, pensadas para filtrar y agrupar.
+
+```mermaid
+erDiagram
+    dim_date            ||--o{ fact_job_posting : "fecha de publicación"
+    dim_company         ||--o{ fact_job_posting : "empresa"
+    dim_location        ||--o{ fact_job_posting : "ubicación"
+    dim_country         ||--o{ fact_job_posting : "país"
+    dim_role            ||--o{ fact_job_posting : "rol"
+    dim_platform        ||--o{ fact_job_posting : "plataforma"
+    dim_search_location ||--o{ fact_job_posting : "búsqueda"
+    dim_posting_flags   ||--o{ fact_job_posting : "flags (junk)"
+    dim_schedule        ||--o{ fact_job_posting : "jornada"
+    dim_skill_group     ||--o{ fact_job_posting : "grupo de skills"
+    dim_skill_group     ||--o{ bridge_skill_group : "contiene"
+    dim_skill           ||--o{ bridge_skill_group : "pertenece a"
+
+    fact_job_posting {
+        int date_key FK
+        int company_key FK
+        int location_key FK
+        int country_key FK
+        int role_key FK
+        int platform_key FK
+        int search_location_key FK
+        int posting_flags_key FK
+        int schedule_key FK
+        int skill_group_key FK
+        int job_posting_id "dimensión degenerada"
+        text job_title "dimensión degenerada"
+        text salary_rate "dimensión degenerada"
+        int job_posting_count "medida: siempre 1"
+        numeric salary_year_avg "medida"
+        numeric salary_hour_avg "medida"
+        int skill_count "medida"
+    }
+    dim_date {
+        int date_key PK "AAAAMMDD"
+        date full_date
+        int year
+        int quarter
+        int month
+        text month_name
+        int iso_week
+        text day_of_week
+        boolean is_weekend
+    }
+    dim_company {
+        int company_key PK "-1 = No informada"
+        text company_name
+    }
+    dim_role {
+        int role_key PK
+        text role_name
+        text role_family "Data Engineer, Data Analyst..."
+        boolean is_senior
+    }
+    dim_posting_flags {
+        int posting_flags_key PK "8 filas"
+        boolean work_from_home
+        boolean no_degree_mention
+        boolean health_insurance
+        text work_mode_label "Remoto / Presencial"
+    }
+    dim_schedule {
+        int schedule_key PK "40 combinaciones"
+        text schedule_combination "Full-time, Part-time"
+        boolean is_full_time
+        boolean is_part_time
+        boolean is_contractor
+        boolean is_internship
+    }
+    dim_skill_group {
+        int skill_group_key PK
+        int skill_count
+    }
+    bridge_skill_group {
+        int skill_group_key PK, FK
+        int skill_key PK, FK
+        numeric weighting_factor "1 / skills del grupo"
+    }
+    dim_skill {
+        int skill_key PK
+        text skill_name
+        text skill_types "p. ej. analyst_tools, programming"
+    }
+```
+
+### Tabla de hechos: `fact_job_posting`
+
+- **Granularidad: una fila por oferta** (785.640 filas). Es el nivel más fino que tiene
+  el origen y responde la mayoría de las preguntas de un dashboard de mercado laboral:
+  cuántas ofertas, de qué rol, dónde, cuándo, con qué salario y qué skills piden.
+- **Dimensiones degeneradas:** `job_posting_id` (trazabilidad hacia core), `job_title`
+  (233.934 valores, casi uno por oferta: una dimensión propia no aportaría nada) y
+  `salary_rate`.
+
+### Medidas
+
+| Medida | Tipo | Cómo se agrega |
+|---|---|---|
+| `job_posting_count` | Aditiva (siempre 1) | `SUM`: número de ofertas por cualquier combinación de dimensiones |
+| `salary_year_avg` | No aditiva, nula en el 95,8 % | `AVG` o percentiles, solo sobre ofertas con salario; nunca `SUM` |
+| `salary_hour_avg` | No aditiva | Igual que la anterior; no se mezcla con la anual sin convertir unidades |
+| `skill_count` | Aditiva | `SUM` o `AVG`: skills pedidas por oferta (4,58 de media) |
+
+### Dimensiones
+
+| Dimensión | Origen en core | Notas |
+|---|---|---|
+| `dim_date` | `job_posting.posted_at` | Calendario de 2023 con año, trimestre, mes, semana ISO y fin de semana. La hora no se necesita para el dashboard. |
+| `dim_company` | `company` | Incluye un miembro **"No informada"** (`company_key = -1`) para los `company_id` NULL, así las 4.478 ofertas aparecen en los filtros en lugar de desaparecer en un join. |
+| `dim_location` | `location` | Miembro "Desconocida" para las 1.045 ofertas sin ubicación. |
+| `dim_country` | `country` | Miembro "Desconocido" para las 49 ofertas sin país. Admite enriquecerse con región o continente. |
+| `dim_role` | `job_role` | Se agregan atributos derivados para filtrar: familia de rol (`Senior Data Engineer` → `Data Engineer`) y si es senior. |
+| `dim_platform` | `platform` | Miembro "Desconocida" para las 8 ofertas sin plataforma. |
+| `dim_search_location` | `search_location` | Se conserva aparte de `dim_country` porque mezcla países y estados. |
+
+Usar miembros "No informada" o "Desconocida" en lugar de llaves nulas es una práctica
+estándar en modelos dimensionales: ninguna fila del hecho se pierde en un `INNER JOIN` y
+el usuario de BI puede filtrar explícitamente por "no informado".
+
+### Retos de diseño
+
+**1. Skills: relación muchos a muchos con *bridge table***
+
+Una oferta pide varias skills, así que no cabe una llave de skill en el hecho. Se
+resuelve con un **grupo de skills**:
+
+- `dim_skill_group` representa cada combinación distinta de skills (152.698 grupos para
+  785.640 ofertas; las ofertas con las mismas skills comparten grupo). Las 116.986
+  ofertas sin skills apuntan a un grupo "Sin skills".
+- `bridge_skill_group` une cada grupo con sus skills e incluye un **factor de
+  ponderación** = 1 / número de skills del grupo.
+- **Sin ponderar**, contar ofertas por skill responde "¿cuántas ofertas piden Python?".
+  Una oferta con 5 skills suma una vez en cada una, y eso es lo que se quiere.
+- **Ponderando**, las medidas aditivas se reparten entre las skills: si una oferta pide
+  5 skills, cada una recibe 0,2. Así, al sumar todas las skills, el total sigue siendo el
+  número real de ofertas y no se **sobrecuenta**. Es útil para gráficos de participación
+  (porcentaje del total).
+- `dim_skill.skill_types` concatena los tipos de cada skill (`sas` → `analyst_tools,
+  programming`). Para analizar por tipo de skill se podría agregar un segundo puente
+  skill–tipo.
+
+**2. Flags booleanos: *junk dimension***
+
+`work_from_home`, `no_degree_mention` y `health_insurance` tienen muy baja cardinalidad y
+ningún atributo propio. Crear tres dimensiones de dos filas llenaría el hecho de llaves,
+y dejarlos en el hecho mezclaría atributos descriptivos con medidas. Se agrupan en
+**`dim_posting_flags`**, con las **8 combinaciones posibles** precalculadas y etiquetas
+legibles para el dashboard ("Remoto" / "Presencial", "Menciona seguro de salud"…).
+
+**3. Jornada multivalor**
+
+Una oferta puede tener varias jornadas ("Full-time, Part-time"). Hay dos opciones:
+
+- **Bridge table**, como en las skills: es exacta, pero agrega complejidad y riesgo de
+  sobrecontar.
+- **Atributo de una dimensión de combinaciones (elegida):** `dim_schedule` tiene una fila
+  por combinación existente (solo **40**, frente a los 152.698 grupos de skills), con el
+  texto de la combinación y un flag por tipo (`is_full_time`, `is_part_time`…). Filtrar
+  "ofertas que incluyen Part-time" es un `WHERE is_part_time` sin riesgo de sobrecontar.
+  Con tan pocas combinaciones, un puente no se justifica.
+
+---
+
 ## Instrucciones de ejecución
 
 ### Requisitos
