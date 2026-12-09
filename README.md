@@ -39,14 +39,17 @@ Detalles, equivalentes para Linux/macOS y solución de problemas en
 
 ## Contenido
 
-1. [Arquitectura](#arquitectura)
-2. [Modelo relacional 3FN](#modelo-relacional-3fn)
-3. [Decisiones de diseño](#decisiones-de-diseño)
-4. [Hallazgos de calidad de datos](#hallazgos-de-calidad-de-datos)
-5. [Instrucciones de ejecución](#instrucciones-de-ejecución)
-6. [Guía de pruebas](#guía-de-pruebas)
-7. [Estructura del repositorio](#estructura-del-repositorio)
-8. [Flujo de trabajo](#flujo-de-trabajo)
+1. [Inicio rápido](#inicio-rápido)
+2. [Arquitectura](#arquitectura)
+3. [Modelo relacional 3FN](#modelo-relacional-3fn)
+4. [Decisiones de diseño](#decisiones-de-diseño)
+5. [Hallazgos de calidad de datos](#hallazgos-de-calidad-de-datos)
+6. [Diseño conceptual del modelo analítico (OLAP)](#diseño-conceptual-del-modelo-analítico-olap)
+7. [Limitaciones conocidas y posibles mejoras](#limitaciones-conocidas-y-posibles-mejoras)
+8. [Instrucciones de ejecución](#instrucciones-de-ejecución)
+9. [Guía de pruebas](#guía-de-pruebas)
+10. [Estructura del repositorio](#estructura-del-repositorio)
+11. [Flujo de trabajo](#flujo-de-trabajo)
 
 ---
 
