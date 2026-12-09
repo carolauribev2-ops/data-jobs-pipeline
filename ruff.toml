@@ -1,0 +1,8 @@
+# Configuración de ruff: linter y formateador de Python.
+line-length = 100
+target-version = "py312"
+
+[lint]
+# E/W: estilo (pycodestyle) · F: errores (pyflakes) · I: orden de imports
+# B: posibles bugs (bugbear) · UP: sintaxis moderna de Python
+select = ["E", "W", "F", "I", "B", "UP"]

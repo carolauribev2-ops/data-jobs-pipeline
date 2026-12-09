@@ -88,10 +88,10 @@ def read_csv_chunks(path: Path) -> Iterator[pd.DataFrame]:
 def chunk_to_rows(chunk: pd.DataFrame, source_file: str) -> Iterator[tuple]:
     """Convierte un lote en tuplas listas para COPY, en el orden de _COPY_COLUMNS."""
     converters = [_CONVERTERS.get(col, parsing.empty_to_none) for col in EXPECTED_COLUMNS]
-    for index, values in zip(chunk.index, chunk.itertuples(index=False, name=None)):
+    for index, values in zip(chunk.index, chunk.itertuples(index=False, name=None), strict=True):
         source_row_number = index + 1  # el índice de pandas es continuo entre lotes
         try:
-            converted = [convert(value) for convert, value in zip(converters, values)]
+            converted = [convert(value) for convert, value in zip(converters, values, strict=True)]
         except (ValueError, SyntaxError) as exc:
             raise ValueError(f"Fila {source_row_number} del CSV no válida: {exc}") from exc
         yield (source_row_number, *converted, source_file)

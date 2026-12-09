@@ -6,11 +6,7 @@ import pytest
 
 from data_jobs_pipeline.config import PROJECT_ROOT, ConfigError, get_settings
 
-VALID_ENV = (
-    "POSTGRES_USER=usuario\n"
-    "POSTGRES_PASSWORD=clave-super-secreta\n"
-    "POSTGRES_DB=base\n"
-)
+VALID_ENV = "POSTGRES_USER=usuario\nPOSTGRES_PASSWORD=clave-super-secreta\nPOSTGRES_DB=base\n"
 
 
 @pytest.fixture
