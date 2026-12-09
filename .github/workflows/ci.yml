@@ -1,0 +1,111 @@
+# Integración continua: lint, pruebas unitarias y pipeline completo sobre la muestra.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Si llega un push nuevo a la misma rama, se cancela la ejecución anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements-dev.txt
+      - name: Revisar el código
+        run: ruff check .
+      - name: Revisar el formato
+        run: ruff format --check .
+
+  unit-tests:
+    name: Pruebas unitarias
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements-dev.txt
+      # Las pruebas de integración necesitan el CSV completo (no versionado) y se ejecutan en local.
+      - name: Ejecutar pytest
+        run: python -m pytest -m "not integration"
+
+  pipeline:
+    name: Pipeline sobre la muestra (PostgreSQL 17)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        # La clave viene de un secret del repositorio: nunca se escribe en el código.
+        env:
+          POSTGRES_USER: data_jobs
+          POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
+          POSTGRES_DB: data_jobs
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U data_jobs -d data_jobs"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      POSTGRES_USER: data_jobs
+      POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
+      POSTGRES_DB: data_jobs
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      # El CSV real (231 MB) no está en el repositorio: se usa la muestra de 22 filas reales.
+      DATA_PATH: tests/fixtures/sample_jobs.csv
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements.txt
+      - name: Ejecutar el pipeline completo (raw, staging, core y validación)
+        run: python -m data_jobs_pipeline.pipeline
+      - name: Verificar el resultado sobre la muestra
+        env:
+          PGPASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
+        run: |
+          psql -h localhost -U data_jobs -d data_jobs -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE
+              v_raw        bigint := (SELECT count(*) FROM raw.job_postings);
+              v_postings   bigint := (SELECT count(*) FROM core.job_posting);
+              v_no_company bigint := (SELECT count(*) FROM core.job_posting WHERE company_id IS NULL);
+              v_salaries   bigint := (SELECT count(*) FROM core.job_posting_salary);
+              v_markers    bigint := (
+                  SELECT count(*) FROM core.company AS c
+                  JOIN staging.company_name_placeholder AS p
+                    ON p.normalized_name = staging.normalize_key(c.company_name));
+          BEGIN
+              IF v_raw <> 22 THEN RAISE EXCEPTION 'raw: se esperaban 22 filas, hay %', v_raw; END IF;
+              IF v_postings <> 21 THEN RAISE EXCEPTION 'core: se esperaban 21 ofertas (1 duplicado), hay %', v_postings; END IF;
+              IF v_no_company <> 4 THEN RAISE EXCEPTION 'se esperaban 4 ofertas sin empresa, hay %', v_no_company; END IF;
+              IF v_salaries <> 3 THEN RAISE EXCEPTION 'se esperaban 3 ofertas con salario, hay %', v_salaries; END IF;
+              IF v_markers <> 0 THEN RAISE EXCEPTION 'hay % marcadores de empresa en core.company', v_markers; END IF;
+              RAISE NOTICE 'OK: 22 filas en raw, 21 ofertas en core, 4 sin empresa, 3 con salario, 0 marcadores';
+          END $$;
+          SQL
