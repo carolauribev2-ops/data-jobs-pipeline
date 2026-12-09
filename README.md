@@ -514,6 +514,30 @@ Una oferta puede tener varias jornadas ("Full-time, Part-time"). Hay dos opcione
 
 ---
 
+## Limitaciones conocidas y posibles mejoras
+
+### Del pipeline
+
+| Limitación actual | Posible mejora |
+|---|---|
+| **Recarga completa** de las tres capas en cada ejecución (~5 min). Es suficiente para este volumen, pero escala mal si el archivo crece o llega con frecuencia. | **Carga incremental con un hash por fila:** calcular un hash de las 17 columnas como llave técnica, cargar solo los hashes nuevos y hacer `MERGE` en core. Reemplaza la llave natural que el CSV no tiene. |
+| Las transformaciones son **scripts SQL numerados** ejecutados por Python. | **dbt** si el modelo crece a decenas de tablas con dependencias cruzadas: linaje automático, pruebas declarativas (`dbt test`) y documentación generada. |
+| **`pipeline.py` es un orquestador lineal** sin programación horaria, reintentos ni historial de ejecuciones. | **Prefect o Airflow:** cada capa como tarea, reintentos, alertas y ejecuciones programadas. Las funciones actuales (`load_raw`, `run_staging`, `run_core`, `validate_core`) ya están separadas para envolverlas como tareas. |
+| Dependencias con **`venv` + `requirements.txt`** con versiones fijadas, pero sin archivo de bloqueo de las dependencias indirectas. | **uv:** instalación mucho más rápida y un `uv.lock` que fija todo el árbol de dependencias. Puede seguir exportando `requirements.txt`. |
+| **Sin CI:** las pruebas y el linting se ejecutan a mano. | **GitHub Actions:** en cada Pull Request, linting y pruebas unitarias. Las de integración, con un servicio de PostgreSQL en el workflow. |
+| La validación de `core` **carga en memoria** las tablas que valida (785.640 ofertas, unos segundos). | Con volúmenes mucho mayores, validar por muestras o empujar las reglas a SQL (o usar el backend de Pandera para bases de datos). |
+
+### De los datos
+
+| Limitación actual | Posible mejora |
+|---|---|
+| **País "Sudan" mal asignado:** 21.780 ofertas tienen "Sudan" como país, y al menos 16.916 tienen una ubicación de EE. UU. Se documenta pero no se corrige. | Reasignar el país con una regla explícita y auditable (p. ej., ubicaciones con código de estado de EE. UU. → "United States"), validada con el responsable de los datos antes de aplicarla. |
+| **Casos ambiguos de empresa** (`stealth startup`, `stealth mode…`, `client of …`, `company`, `confidential jobs`) se conservan como empresas por criterio conservador. | Revisarlos con alguien del negocio y, si corresponde, agregarlos a la tabla de marcadores; el pipeline los tomaría sin cambiar código. |
+| **Ubicaciones agregadas "(+N others)"** (1.082 ubicaciones) se guardan tal como las muestra la oferta. | Separar la ubicación principal del número de ubicaciones adicionales en dos atributos. |
+| **Ruido en el rol del origen:** 29 títulos idénticos tras la limpieza tienen dos roles distintos (ver [por qué `job_title` no tiene tabla propia](#por-qué-job_title-no-tiene-tabla-propia)). | Reportarlo al proveedor de los datos; mientras tanto, el rol se conserva tal como llega. |
+
+---
+
 ## Instrucciones de ejecución
 
 ### Requisitos
