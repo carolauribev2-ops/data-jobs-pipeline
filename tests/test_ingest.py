@@ -14,7 +14,7 @@ from data_jobs_pipeline.ingest import (
 
 
 def _row_as_dict(row: tuple) -> dict:
-    return dict(zip(_COPY_COLUMNS, row))
+    return dict(zip(_COPY_COLUMNS, row, strict=True))
 
 
 def test_lee_la_muestra_completa(sample_csv):

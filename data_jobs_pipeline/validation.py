@@ -73,8 +73,10 @@ RAW_CHUNK_SCHEMA = pa.DataFrameSchema(
         ),
         # Un promedio de salario solo tiene sentido si se informa la tasa.
         pa.Check(
-            lambda df: (df["salary_rate"] != "")
-            | ((df["salary_year_avg"] == "") & (df["salary_hour_avg"] == "")),
+            lambda df: (
+                (df["salary_rate"] != "")
+                | ((df["salary_year_avg"] == "") & (df["salary_hour_avg"] == ""))
+            ),
             error="hay un promedio de salario sin salary_rate",
         ),
     ],
@@ -209,7 +211,9 @@ def validate_core(conn: psycopg.Connection) -> None:
                 mismatches,
             )
         elif caught:
-            logger.warning("Hallazgo en %s: %d advertencias de validación", schema.name, len(caught))
+            logger.warning(
+                "Hallazgo en %s: %d advertencias de validación", schema.name, len(caught)
+            )
 
     if failures:
         raise ValueError(f"Validaciones de calidad fallidas: {', '.join(failures)}")

@@ -57,15 +57,11 @@ def log_metrics(conn: psycopg.Connection) -> None:
         ORDER BY count(*) DESC, p.normalized_name
         """
     ).fetchall()
-    empty = scalar(
-        "SELECT count(*) FROM staging.job_postings WHERE company_name_original IS NULL"
-    )
+    empty = scalar("SELECT count(*) FROM staging.job_postings WHERE company_name_original IS NULL")
     for marker, count in rows:
         logger.info("Empresa no informada por marcador %r: %d filas", marker, count)
     logger.info("Empresa no informada por campo vacío: %d filas", empty)
-    logger.info(
-        "Total de ofertas con empresa no informada: %d", sum(c for _, c in rows) + empty
-    )
+    logger.info("Total de ofertas con empresa no informada: %d", sum(c for _, c in rows) + empty)
 
     # Unificación de variantes que solo difieren en mayúsculas, espacios o
     # caracteres invisibles (en empresas, además, sin los marcadores).

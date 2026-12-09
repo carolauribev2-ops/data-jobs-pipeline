@@ -42,10 +42,10 @@ def _require(conn, table: str) -> None:
     ("raw", "expected"),
     [
         ("  Acme   Corp ", "Acme Corp"),
-        ("Acme​ Corp", "Acme Corp"),  # espacio de ancho cero
-        ("﻿Acme\tCorp\n", "Acme Corp"),  # BOM, tabulador y salto de línea
-        ("Acme　Corp", "Acme Corp"),  # espacio ideográfico
-        ("Ac­me", "Acme"),  # guion suave
+        ("Acme\u200b Corp", "Acme Corp"),  # espacio de ancho cero
+        ("\ufeffAcme\tCorp\n", "Acme Corp"),  # BOM, tabulador y salto de línea
+        ("Acme\u3000Corp", "Acme Corp"),  # espacio ideográfico
+        ("Ac\u00adme", "Acme"),  # guion suave
         ("   ", None),
         ("", None),
     ],
