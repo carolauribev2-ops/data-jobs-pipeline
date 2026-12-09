@@ -556,7 +556,7 @@ Una oferta puede tener varias jornadas ("Full-time, Part-time"). Hay dos opcione
 | Las transformaciones son **scripts SQL numerados** ejecutados por Python. | **dbt** si el modelo crece a decenas de tablas con dependencias cruzadas: linaje automático, pruebas declarativas (`dbt test`) y documentación generada. |
 | **`pipeline.py` es un orquestador lineal** sin programación horaria, reintentos ni historial de ejecuciones. | **Prefect o Airflow:** cada capa como tarea, reintentos, alertas y ejecuciones programadas. Las funciones actuales (`load_raw`, `run_staging`, `run_core`, `validate_core`) ya están separadas para envolverlas como tareas. |
 | Dependencias con **`venv` + `requirements.txt`** con versiones fijadas, pero sin archivo de bloqueo de las dependencias indirectas. | **uv:** instalación mucho más rápida y un `uv.lock` que fija todo el árbol de dependencias. Puede seguir exportando `requirements.txt`. |
-| **Sin CI:** las pruebas y el linting se ejecutan a mano. | **GitHub Actions:** en cada Pull Request, linting y pruebas unitarias. Las de integración, con un servicio de PostgreSQL en el workflow. |
+| **Sin CI:** las pruebas se ejecutan a mano. | **GitHub Actions:** en cada Pull Request, linting y pruebas unitarias. Las de integración, con un servicio de PostgreSQL en el workflow. |
 | La validación de `core` **carga en memoria** las tablas que valida (785.640 ofertas, unos segundos). | Con volúmenes mucho mayores, validar por muestras o empujar las reglas a SQL (o usar el backend de Pandera para bases de datos). |
 
 ### De los datos
@@ -694,7 +694,7 @@ Para empezar de cero: `docker compose down -v` borra el contenedor **y los datos
 **Docker no está arrancado**
 
 ```
-failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine ...
+failed to connect to the docker API ...
 ```
 
 El comando `docker` no encuentra el motor. Abre **Docker Desktop**, espera a que abajo
