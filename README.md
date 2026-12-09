@@ -735,6 +735,16 @@ pipeline).
 
 ## Guía de pruebas
 
+Las pruebas necesitan pytest, que está en `requirements-dev.txt`. Si instalaste con el
+[Inicio rápido](#inicio-rápido) (solo `requirements.txt`), instálalo primero con el
+entorno virtual activo:
+
+```powershell
+python -m pip install -r requirements-dev.txt
+```
+
+Luego:
+
 ```powershell
 python -m pytest                          # todas las pruebas (82)
 python -m pytest -m "not integration"     # solo unitarias (68), sin base de datos
