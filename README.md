@@ -17,6 +17,26 @@ CSV (785.741 filas) → raw → staging (785.640 ofertas limpias) → core 3FN (
 | Pruebas | 82 (68 unitarias + 14 de integración) |
 | Tiempo del pipeline completo | ~5 min (Windows + Docker Desktop) |
 
+## Inicio rápido
+
+Requiere Docker Desktop, Python 3.12 y el archivo `data_jobs.csv` de la prueba.
+Comandos para PowerShell:
+
+```powershell
+git clone https://github.com/carolauribev2-ops/data-jobs-pipeline.git
+cd data-jobs-pipeline
+# Copia data_jobs.csv en data\data_jobs.csv
+Copy-Item .env.example .env          # luego define POSTGRES_PASSWORD en .env
+docker compose up -d --wait          # espera a que PostgreSQL esté listo
+py -V:3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m data_jobs_pipeline.pipeline
+```
+
+Detalles, equivalentes para Linux/macOS y solución de problemas en
+[Instrucciones de ejecución](#instrucciones-de-ejecución).
+
 ## Contenido
 
 1. [Arquitectura](#arquitectura)
