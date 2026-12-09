@@ -606,6 +606,17 @@ py -V:3.12 -m venv .venv         # Linux/macOS: python3.12 -m venv .venv
 python -m pip install -r requirements-dev.txt
 ```
 
+> **Si PowerShell bloquea `Activate.ps1`** con un error de "la ejecución de scripts está
+> deshabilitada", permítela solo para la sesión actual y vuelve a activar:
+>
+> ```powershell
+> Set-ExecutionPolicy -Scope Process RemoteSigned
+> .\.venv\Scripts\Activate.ps1
+> ```
+>
+> `-Scope Process` no cambia la configuración del equipo: el permiso desaparece al
+> cerrar la terminal.
+
 `requirements.txt` contiene solo lo necesario para ejecutar el pipeline;
 `requirements-dev.txt` agrega pytest.
 
