@@ -116,6 +116,39 @@ def test_cada_skill_una_vez_por_oferta(conn):
     assert duplicated == 0
 
 
+def test_job_title_no_determina_job_role(conn):
+    """Documenta por qué el título no se separó en su propia tabla.
+
+    El diccionario de datos dice que job_title_short se calcula desde job_title, y
+    en el CSV crudo cada título tiene un único rol. Pero al limpiar espacios y
+    caracteres invisibles hay títulos idénticos con roles distintos, por ejemplo:
+
+        "Data Engineer SR"                -> Data Engineer / Senior Data Engineer
+        "Data Scientist / Data Engineer"  -> Data Engineer / Data Scientist
+        "AVEVA Engineer ( Electrical & Instrument )"
+                                          -> Business Analyst / Cloud Engineer
+
+    Por tanto job_title -> job_role NO es una dependencia funcional, no hay
+    dependencia transitiva en job_posting y el modelo ya está en 3FN.
+    """
+    _require(conn, "core.job_posting")
+    counterexamples = dict(
+        conn.execute(
+            """
+            SELECT jp.job_title, array_agg(DISTINCT r.role_name ORDER BY r.role_name)
+            FROM core.job_posting AS jp
+            JOIN core.job_role AS r USING (job_role_id)
+            WHERE jp.job_title IS NOT NULL
+            GROUP BY jp.job_title
+            HAVING count(DISTINCT r.role_name) > 1
+            """
+        ).fetchall()
+    )
+    # Basta un contraejemplo para refutar la dependencia; no se fija el número exacto.
+    assert counterexamples, "Ningún título tiene más de un rol: revisar la decisión de diseño"
+    assert counterexamples.get("Data Engineer SR") == ["Data Engineer", "Senior Data Engineer"]
+
+
 def test_skills_con_dos_tipos(conn):
     _require(conn, "core.skill_skill_type")
     multi_type = {

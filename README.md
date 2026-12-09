@@ -14,7 +14,7 @@ CSV (785.741 filas) → raw → staging (785.640 ofertas limpias) → core 3FN (
 | Relaciones oferta–skill | 3.594.700 |
 | Empresas | 130.338 (desde 139.984 variantes de nombre) |
 | Ofertas con empresa no informada | 4.478 |
-| Pruebas | 81 (68 unitarias + 13 de integración) |
+| Pruebas | 82 (68 unitarias + 14 de integración) |
 | Tiempo del pipeline completo | ~5 min (Windows + Docker Desktop) |
 
 ## Contenido
@@ -172,6 +172,24 @@ erDiagram
 - **3FN, sin dependencias transitivas.** Cada atributo descriptivo vive en la tabla de su
   entidad: el nombre de la empresa en `company`, no en `job_posting`. La oferta solo
   guarda las llaves foráneas y sus propios atributos.
+
+#### Por qué `job_title` no tiene tabla propia
+
+`job_posting` guarda el título (`job_title`) y el rol (`job_role_id`). Si el título
+determinara el rol, existiría la dependencia transitiva
+`job_posting_id → job_title → job_role_id` y habría que separar el título en su propia
+tabla. **Se evaluó y se descartó con evidencia:**
+
+- El diccionario de datos dice que `job_title_short` se calcula desde `job_title`, y en
+  el CSV crudo cada uno de los 234.673 títulos tiene un único rol.
+- Pero al limpiar espacios y caracteres invisibles, **29 títulos quedan con dos roles**
+  (1.870 ofertas, de las cuales 40 tienen el rol minoritario). Por ejemplo,
+  `Data Engineer SR` aparece como *Data Engineer* y como *Senior Data Engineer*, y la
+  única diferencia en el origen era un espacio doble. El cálculo del origen tiene ruido
+  o usa algo más que el texto.
+- Por eso `job_title → job_role` **no es una dependencia funcional**, no hay dependencia
+  transitiva y `job_posting` ya está en 3FN. Separar el título no tendría sustento.
+  La prueba `test_job_title_no_determina_job_role` deja documentados los contraejemplos.
 
 ---
 
@@ -432,9 +450,9 @@ Para empezar de cero: `docker compose down -v` borra el contenedor **y los datos
 ## Guía de pruebas
 
 ```powershell
-python -m pytest                          # todas las pruebas (81)
+python -m pytest                          # todas las pruebas (82)
 python -m pytest -m "not integration"     # solo unitarias (68), sin base de datos
-python -m pytest -m integration           # solo integración (13)
+python -m pytest -m integration           # solo integración (14)
 ```
 
 Las pruebas de integración requieren PostgreSQL levantado y el pipeline ya ejecutado.
@@ -446,7 +464,7 @@ Las pruebas de integración requieren PostgreSQL levantado y el pipeline ya ejec
 | `test_validation.py` | Unitaria | Cada regla de Pandera rechaza su caso e indica fila y columna; un marcador en `company` falla; "remoto ≠ Anywhere" solo advierte |
 | `test_config.py` | Unitaria | Variables faltantes, puerto inválido, la clave no aparece al imprimir, el entorno manda sobre `.env` |
 | `test_ingest.py` | Unitaria | `NA` y `None` se conservan como texto, numeración de filas entre lotes, rechazo de un CSV inválido antes de cargar |
-| `test_database.py` | Integración | Ningún marcador quedó en `core.company`, casos ambiguos conservados, funciones de limpieza SQL, duplicados eliminados, skills con dos tipos |
+| `test_database.py` | Integración | Ningún marcador quedó en `core.company`, casos ambiguos conservados, funciones de limpieza SQL, duplicados eliminados, skills con dos tipos, y que `job_title` no determina `job_role` |
 
 Las pruebas usan [`tests/fixtures/sample_jobs.csv`](tests/fixtures/sample_jobs.csv): 22
 filas reales del CSV, elegidas una por cada caso especial (empresas "NA", "None",
