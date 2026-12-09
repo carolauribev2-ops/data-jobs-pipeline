@@ -681,6 +681,56 @@ LIMIT 5;
 
 Para empezar de cero: `docker compose down -v` borra el contenedor **y los datos**.
 
+### Solución de problemas
+
+**Docker no está arrancado**
+
+```
+failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine ...
+```
+
+El comando `docker` no encuentra el motor. Abre **Docker Desktop**, espera a que abajo
+a la izquierda diga **Engine running** y repite el comando. Para que no vuelva a pasar,
+activa en Docker Desktop *Settings → General → Start Docker Desktop when you sign in*.
+
+**El puerto 5432 está ocupado**
+
+```
+Bind for 127.0.0.1:5432 failed: port is already allocated
+```
+
+Otro PostgreSQL usa ese puerto. Compruébalo con `netstat -ano | findstr :5432`, define
+otro puerto en `.env` (por ejemplo `POSTGRES_PORT=5433`) y vuelve a ejecutar
+`docker compose up -d --wait`. Docker Compose y el pipeline leen la misma variable, así
+que no hay que cambiar nada más.
+
+**PowerShell bloquea `Activate.ps1`**
+
+```
+... no se puede cargar porque la ejecución de scripts está deshabilitada en este sistema
+```
+
+Permite la ejecución solo para la sesión actual y vuelve a activar el entorno:
+
+```powershell
+Set-ExecutionPolicy -Scope Process RemoteSigned
+.\.venv\Scripts\Activate.ps1
+```
+
+**Las dependencias se instalan en otro Python**
+
+Si la línea de comandos no empieza con `(.venv)`, el entorno virtual no está activo y
+`pip` instala en el Python global. Activa el entorno e instala siempre con
+`python -m pip`, que usa el mismo Python que ejecutará el pipeline. `python --version`
+debe mostrar 3.12.
+
+**`password authentication failed` después de cambiar la clave en `.env`**
+
+PostgreSQL fija la clave solo la primera vez que crea el volumen de datos. Para aplicar
+una clave nueva hay que recrearlo con `docker compose down -v` y
+`docker compose up -d --wait` (esto **borra los datos**; luego vuelve a ejecutar el
+pipeline).
+
 ---
 
 ## Guía de pruebas
